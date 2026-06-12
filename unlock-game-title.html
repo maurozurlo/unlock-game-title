@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Unlock game title ($9.99)</title>
+<style>
+  :root{
+    --crt-bg:#0b0e1a;
+    --crt-panel:#141a2e;
+    --crt-line:#2a3354;
+    --crt-text:#cfd6f2;
+    --crt-dim:#7a86b3;
+    --gold:#ffcc33;
+    --danger:#ff5566;
+    --buy-green:#16b364;
+    --buy-green-d:#0e9152;
+    --modal-bg:#ffffff;
+    --modal-text:#1c2330;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:var(--crt-bg);
+    color:var(--crt-text);
+    font-family:"Courier New",ui-monospace,monospace;
+    display:flex;flex-direction:column;align-items:center;
+    min-height:100vh;padding:10px;
+    background-image:radial-gradient(ellipse at 50% -20%, #1a2342 0%, var(--crt-bg) 60%);
+  }
+  #frame{width:100%;max-width:820px;display:flex;flex-direction:column;gap:8px}
+
+  /* ---------- HUD ---------- */
+  #hud{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    background:var(--crt-panel);border:2px solid var(--crt-line);border-radius:8px;
+    padding:8px 12px;font-size:13px;letter-spacing:.5px;user-select:none;
+  }
+  .hudItem{display:flex;align-items:center;gap:5px;white-space:nowrap}
+  #hudBalance{color:var(--gold);font-weight:bold}
+  #hudBalance.low{color:var(--danger);animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.4}}
+  #hudHearts{letter-spacing:1px}
+  #o2wrap{display:none;align-items:center;gap:6px}
+  #o2bar{width:90px;height:10px;border:1px solid var(--crt-line);border-radius:5px;overflow:hidden;background:#0a0d18}
+  #o2fill{height:100%;width:100%;background:linear-gradient(90deg,#37c9ff,#7df0ff);transition:width .15s linear}
+  .hudBtn{
+    background:#222b4a;border:1px solid var(--crt-line);color:var(--crt-text);
+    font-family:inherit;font-size:12px;padding:3px 9px;border-radius:6px;cursor:pointer;
+  }
+  .hudBtn:hover{background:#2c3760}
+  #potionBtn{display:none;border-color:var(--danger);color:#ffb3bb}
+  #hud .spacer{flex:1}
+
+  /* ---------- Stage ---------- */
+  #stageWrap{position:relative;border:2px solid var(--crt-line);border-radius:8px;overflow:hidden;background:#000}
+  #stageWrap.shake{animation:shake .3s}
+  @keyframes shake{
+    0%,100%{transform:translate(0,0)}20%{transform:translate(-4px,2px)}
+    40%{transform:translate(4px,-2px)}60%{transform:translate(-3px,-2px)}80%{transform:translate(3px,2px)}
+  }
+  canvas{display:block;width:100%;height:auto;image-rendering:pixelated}
+  #scanlines{
+    position:absolute;inset:0;pointer-events:none;opacity:.18;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.5) 0 1px, transparent 1px 3px);
+  }
+
+  /* ---------- Overlay screens (title / death / win) ---------- */
+  .screen{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(7,9,18,.92);text-align:center;padding:18px;gap:12px;z-index:5;overflow-y:auto;
+  }
+  .screen.hidden{display:none}
+  .lockedTitle{
+    font-size:clamp(22px,5vw,40px);font-weight:bold;letter-spacing:3px;color:#3d4a7d;
+    text-shadow:0 0 12px rgba(80,100,200,.4);position:relative;
+  }
+  .lockedTitle .lockTag{
+    position:absolute;top:-14px;right:-26px;transform:rotate(12deg);
+    background:var(--gold);color:#000;font-size:11px;padding:2px 7px;border-radius:4px;letter-spacing:0;
+  }
+  .realTitle{
+    font-size:clamp(30px,7vw,54px);font-weight:bold;letter-spacing:6px;color:var(--gold);
+    text-shadow:0 0 18px rgba(255,204,51,.55);animation:shine 2.5s infinite;
+  }
+  @keyframes shine{50%{text-shadow:0 0 34px rgba(255,204,51,.95)}}
+  .subtitle{color:var(--crt-dim);font-size:13px;letter-spacing:2px}
+  .menuBtn{
+    font-family:inherit;font-size:16px;letter-spacing:1px;padding:11px 26px;border-radius:8px;cursor:pointer;
+    border:2px solid var(--gold);background:transparent;color:var(--gold);transition:.15s;
+  }
+  .menuBtn:hover{background:var(--gold);color:#000;transform:translateY(-1px)}
+  .menuBtn.secondary{border-color:var(--crt-line);color:var(--crt-dim);font-size:13px;padding:8px 18px}
+  .menuBtn.secondary:hover{background:var(--crt-line);color:var(--crt-text)}
+  .fineprint{color:#525e8a;font-size:11px;max-width:420px;line-height:1.5}
+  .statBox{
+    background:var(--crt-panel);border:1px solid var(--crt-line);border-radius:8px;
+    padding:12px 18px;font-size:13px;line-height:1.8;text-align:left;min-width:min(300px,90%);
+  }
+  .statBox b{color:var(--gold)}
+  #deathCause{color:var(--danger);font-size:14px}
+  .bigSkull{font-size:46px}
+
+  /* receipt */
+  #receipt{
+    background:#fdfbf2;color:#222;font-size:12px;line-height:1.7;border-radius:4px;
+    padding:14px 18px;width:min(320px,92%);text-align:left;font-family:inherit;
+    box-shadow:0 6px 30px rgba(0,0,0,.6);transform:rotate(-1deg);max-height:34vh;overflow-y:auto;
+  }
+  #receipt .rrow{display:flex;justify-content:space-between;gap:10px}
+  #receipt .rrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #receipt hr{border:none;border-top:1px dashed #999;margin:6px 0}
+  #receipt .rhead{text-align:center;font-weight:bold;letter-spacing:1px}
+
+  /* ---------- Checkout modal ---------- */
+  #modalScrim{
+    position:fixed;inset:0;background:rgba(5,7,14,.7);backdrop-filter:blur(2px);
+    display:none;align-items:center;justify-content:center;z-index:50;padding:12px;
+  }
+  #modalScrim.open{display:flex}
+  #checkout{
+    width:min(400px,100%);background:var(--modal-bg);color:var(--modal-text);
+    border-radius:14px;overflow:hidden;font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    box-shadow:0 24px 80px rgba(0,0,0,.8);animation:popIn .25s cubic-bezier(.2,1.4,.4,1);
+    max-height:92vh;overflow-y:auto;
+  }
+  @keyframes popIn{from{transform:scale(.8) translateY(20px);opacity:0}}
+  #coHeader{
+    background:linear-gradient(135deg,#1f6feb,#0f4fc0);color:#fff;padding:12px 16px;
+    display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600;
+  }
+  #coHeader.real{background:linear-gradient(135deg,#d92d20,#a31515)}
+  #coHeader .securePad{font-size:11px;opacity:.85;font-weight:400}
+  #coBanner{
+    background:#fff7d6;color:#7a5b00;font-size:12px;padding:8px 16px;border-bottom:1px solid #f0e3a8;display:none;
+  }
+  #coBanner.show{display:block}
+  #coBanner.angry{background:#ffe3e3;color:#a31515;border-color:#f5bcbc;font-weight:600}
+  #coBody{padding:14px 16px 6px}
+  #coItemName{font-size:17px;font-weight:700}
+  #coItemDesc{font-size:12.5px;color:#5b6472;margin-top:3px;line-height:1.45}
+  #coPrice{font-size:24px;font-weight:800;color:#16a34a;margin-top:8px}
+  #coPrice small{font-size:11px;color:#9aa3af;font-weight:400;display:block}
+  .cardForm{margin-top:12px;border:1px solid #e3e7ee;border-radius:10px;padding:12px;background:#f8fafc}
+  .cardForm .cfTitle{font-size:11px;color:#6b7480;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;display:flex;justify-content:space-between}
+  .cfRow{display:flex;gap:8px;margin-bottom:8px}
+  .cfField{flex:1;min-width:0}
+  .cfField label{display:block;font-size:10px;color:#8a93a3;margin-bottom:2px}
+  .cfField input{
+    width:100%;border:1px solid #d6dce6;background:#fff;border-radius:6px;
+    padding:7px 8px;font-size:13px;color:#333;font-family:inherit;
+  }
+  .cfField input:read-only{cursor:not-allowed}
+  .cfNote{font-size:10px;color:#9aa3af;font-style:italic}
+  .coChecks{margin-top:10px;font-size:11.5px;color:#5b6472;display:flex;flex-direction:column;gap:6px}
+  .coChecks label{display:flex;gap:7px;align-items:flex-start;cursor:pointer;line-height:1.35}
+  .coChecks input{margin-top:1px}
+  .coChecks .wiggle{animation:wig .3s}
+  @keyframes wig{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+  #coActions{padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+  .buyBtn{
+    width:100%;border:none;border-radius:10px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;
+    background:linear-gradient(180deg,var(--buy-green),var(--buy-green-d));color:#fff;letter-spacing:.4px;
+    box-shadow:0 4px 14px rgba(22,179,100,.45);transition:.12s;font-family:inherit;
+  }
+  .buyBtn:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.07)}
+  .buyBtn:disabled{opacity:.75;cursor:wait}
+  .buyBtn.alt{background:linear-gradient(180deg,#f5a623,#d98c0a);box-shadow:0 4px 14px rgba(245,166,35,.4);font-size:12.5px;padding:9px}
+  .buyBtn.real{background:linear-gradient(180deg,#ef4444,#b91c1c);box-shadow:0 4px 14px rgba(239,68,68,.45)}
+  .declineBtn{
+    background:none;border:none;color:#a7afbd;font-size:11px;cursor:pointer;text-decoration:underline;
+    font-family:inherit;padding:4px;align-self:center;
+  }
+  .declineBtn:hover{color:#717a89}
+  #coTrust{display:flex;justify-content:center;gap:12px;font-size:10px;color:#9aa3af;padding-bottom:6px}
+  .sureRow{display:flex;gap:8px}
+  .sureRow .buyBtn{font-size:13px;padding:11px}
+
+  /* ---------- Toasts ---------- */
+  #toasts{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(440px,94vw)}
+  .toast{
+    background:rgba(10,13,25,.95);border:1px solid var(--crt-line);color:var(--crt-text);
+    font-size:12px;padding:8px 14px;border-radius:20px;animation:toastIn .25s, toastOut .4s 3.2s forwards;
+    text-align:center;max-width:100%;
+  }
+  @keyframes toastIn{from{transform:translateY(-14px);opacity:0}}
+  @keyframes toastOut{to{transform:translateY(-10px);opacity:0}}
+
+  /* ---------- Touch controls ---------- */
+  #touchUI{display:none;justify-content:space-between;align-items:flex-end;gap:10px;user-select:none}
+  body.touch #touchUI{display:flex}
+  .dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}
+  .tbtn{
+    background:var(--crt-panel);border:2px solid var(--crt-line);border-radius:10px;color:var(--crt-text);
+    font-size:20px;display:flex;align-items:center;justify-content:center;font-family:inherit;position:relative;
+  }
+  .tbtn:active{background:#2c3760}
+  .tbtn.locked::after{content:"🔒";position:absolute;font-size:11px;top:2px;right:3px}
+  .abtns{display:flex;gap:10px}
+  .abtns .tbtn{width:62px;height:62px;border-radius:50%;font-size:12px;flex-direction:column}
+  .abtns .tbtn b{font-size:17px}
+
+  #footerHint{color:#525e8a;font-size:11px;text-align:center;letter-spacing:.5px}
+
+  /* credits */
+  #creditsOverlay{
+    position:fixed;inset:0;background:#000;z-index:90;display:none;overflow:hidden;
+  }
+  #creditsOverlay.open{display:block}
+  #creditsScroll{
+    position:absolute;width:100%;text-align:center;color:var(--gold);font-size:16px;line-height:2.6;
+    animation:crawl 22s linear forwards;top:100%;
+  }
+  @keyframes crawl{to{top:-260%}}
+  #creditsScroll .small{font-size:12px;color:var(--crt-dim)}
+  #creditsSkip{position:fixed;bottom:16px;right:16px;z-index:91}
+
+  @media (max-width:520px){
+    #hud{font-size:11px;gap:7px;padding:6px 8px}
+    .hudBtn{font-size:11px}
+  }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="hud">
+    <div class="hudItem">💰 <span id="hudBalance">$119.99</span><span style="color:var(--crt-dim);font-size:10px">GameBucks™</span></div>
+    <div class="hudItem">❤️ <span id="hudHearts"></span></div>
+    <div class="hudItem">📏 <span id="hudDist">0</span>m</div>
+    <div class="hudItem" id="o2wrap">🫁<div id="o2bar"><div id="o2fill"></div></div></div>
+    <div class="hudItem" style="color:var(--crt-dim)">DLC <span id="hudDlc">0</span>/12</div>
+    <div class="spacer"></div>
+    <button class="hudBtn" id="potionBtn">❤️ Refill — $1.99</button>
+    <button class="hudBtn" id="muteBtn">🔊</button>
+    <button class="hudBtn" id="giveUpBtn">💀 Give up</button>
+  </div>
+
+  <div id="stageWrap">
+    <canvas id="cv" width="800" height="480"></canvas>
+    <div id="scanlines"></div>
+
+    <!-- TITLE SCREEN -->
+    <div class="screen" id="titleScreen">
+      <div id="titleDisplay">
+        <div class="lockedTitle">█▓████ ▓███<span class="lockTag">🔒 $9.99</span></div>
+      </div>
+      <div class="subtitle">DEFINITIVE PREMIUM GAME-OF-THE-YEAR EDITION</div>
+      <div style="height:6px"></div>
+      <button class="menuBtn" id="startBtn">▶ START GAME (free*)</button>
+      <button class="menuBtn secondary" id="buyTitleBtn">🔒 Unlock game title — $9.99</button>
+      <div class="fineprint">*game not included. Starting balance: <b style="color:var(--gold)">$119.99 GameBucks™</b> (no refunds, no top-ups... unless you really want to). Reach the EXIT. Best run: <span id="bestDistTitle">0</span>m</div>
+    </div>
+
+    <!-- DEATH SCREEN -->
+    <div class="screen hidden" id="deathScreen">
+      <div class="bigSkull">💀</div>
+      <div style="font-size:24px;letter-spacing:3px;color:var(--danger)">YOU DIED</div>
+      <div id="deathCause"></div>
+      <div class="statBox" id="deathStats"></div>
+      <button class="menuBtn" id="respawnBtn">⟳ Respawn at checkpoint — $0.99</button>
+      <button class="menuBtn secondary" id="restartBtn">Restart run (free, somehow)</button>
+    </div>
+
+    <!-- GAME OVER (gave up / broke) -->
+    <div class="screen hidden" id="overScreen">
+      <div style="font-size:24px;letter-spacing:3px;color:var(--danger)">RUN OVER</div>
+      <div id="overMsg" class="subtitle"></div>
+      <div class="statBox" id="overStats"></div>
+      <button class="menuBtn" id="overRestartBtn">Try again</button>
+    </div>
+
+    <!-- WIN SCREEN -->
+    <div class="screen hidden" id="winScreen">
+      <div style="font-size:13px;color:var(--crt-dim);letter-spacing:2px">YOU PURCHASED</div>
+      <div class="realTitle" style="font-size:clamp(26px,6vw,44px)">FREEDOM</div>
+      <div class="subtitle" id="winSub"></div>
+      <div id="receipt"></div>
+      <div class="statBox" id="winStats" style="min-width:min(320px,92%)"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button class="menuBtn secondary" id="creditsBtn">🎬 Credits sequence — $2.99</button>
+        <button class="menuBtn" id="winRestartBtn">New game+ (it's the same game)</button>
+      </div>
+      <div class="fineprint">Note: your FREEDOM free trial expires in 30 days.</div>
+    </div>
+  </div>
+
+  <div id="touchUI">
+    <div class="dpad">
+      <div></div><button class="tbtn locked" data-dir="up">▲</button><div></div>
+      <button class="tbtn locked" data-dir="left">◀</button><div></div><button class="tbtn locked" data-dir="right">▶</button>
+      <div></div><button class="tbtn locked" data-dir="down">▼</button><div></div>
+    </div>
+    <div class="abtns">
+      <button class="tbtn locked" id="tAtk"><b>X</b>atk</button>
+      <button class="tbtn locked" id="tJmp"><b>A</b>jump</button>
+    </div>
+  </div>
+
+  <div id="footerHint">↑↓←→ / WASD move · SPACE jump · X attack — all features sold separately</div>
+</div>
+
+<!-- CHECKOUT -->
+<div id="modalScrim">
+  <div id="checkout">
+    <div id="coHeader">
+      <span id="coHeaderTxt">🔒 SecurePay™ Checkout</span>
+      <span class="securePad" id="coHeaderSub">100% legitimate</span>
+    </div>
+    <div id="coBanner"></div>
+    <div id="coBody">
+      <div id="coItemName"></div>
+      <div id="coItemDesc"></div>
+      <div id="coPrice"></div>
+      <div class="cardForm">
+        <div class="cfTitle"><span>Payment method</span><span>💳 VISA •• on file</span></div>
+        <div class="cfRow">
+          <div class="cfField" style="flex:2"><label>Cardholder name</label><input readonly value="John Q. Gamer"></div>
+        </div>
+        <div class="cfRow">
+          <div class="cfField" style="flex:2"><label>Card number</label><input readonly value="4242 4242 4242 4242"></div>
+        </div>
+        <div class="cfRow">
+          <div class="cfField"><label>Expiry</label><input readonly value="12/34"></div>
+          <div class="cfField"><label>CVV</label><input readonly value="•••"></div>
+          <div class="cfField"><label>ZIP</label><input readonly value="90210"></div>
+        </div>
+        <div class="cfNote">Card on file. We found it somewhere — don't worry about it.</div>
+      </div>
+      <div class="coChecks">
+        <label><input type="checkbox" checked disabled> I agree to the Terms of Service (47,000 words, unread)</label>
+        <label><input type="checkbox" checked id="cbMarketing"> Email me offers daily <span style="color:#c0392b">(cannot be unchecked)</span></label>
+      </div>
+    </div>
+    <div id="coActions"></div>
+    <div id="coTrust"><span>🛡️ SSL? sure</span><span>⭐ trusted by literally dozens</span><span>↩️ no refunds</span></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<div id="creditsOverlay">
+  <div id="creditsScroll">
+    GAME™<br>
+    <span class="small">a product</span><br><br>
+    DIRECTED BY<br><span class="small">The Shareholders</span><br><br>
+    MONETIZATION DESIGN<br><span class="small">Yes</span><br><br>
+    LEVEL DESIGN<br><span class="small">One (1) corridor</span><br><br>
+    QUALITY ASSURANCE<br><span class="small">You, just now. Thanks.</span><br><br>
+    BREATHING PHYSICS<br><span class="small">Licensed from your own lungs</span><br><br>
+    STARRING<br><span class="small">Player (uncredited — credit sold separately)</span><br><br>
+    SPECIAL THANKS<br><span class="small">Your wallet</span><br><br>
+    <span class="small">No GameBucks were refunded in the making of this game.</span><br><br>
+    THE END<br><span class="small">(true ending: $14.99)</span>
+  </div>
+  <button class="menuBtn secondary" id="creditsSkip">Skip</button>
+</div>
+
+<script>
+"use strict";
+/* =========================================================
+   UNLOCK GAME TITLE ($9.99) — everything is a DLC. POC.
+   ========================================================= */
+const VIEW_W=800, VIEW_H=480, WORLD_W=2600;
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+
+/* ---------- audio (tiny synth) ---------- */
+let AC=null, muted=false;
+function ac(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } return AC; }
+function tone(f,t,dur,type='square',vol=.08){
+  if(muted||!ac())return;
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,AC.currentTime+t);
+  g.gain.setValueAtTime(vol,AC.currentTime+t);
+  g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t+dur);
+  o.connect(g).connect(AC.destination);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+dur+.02);
+}
+const SFX={
+  popup(){tone(880,0,.09);tone(660,.1,.12);},
+  buy(){tone(523,0,.08);tone(784,.08,.09);tone(1047,.16,.18,'square',.1);},
+  deny(){tone(160,0,.18,'sawtooth',.09);},
+  hit(){tone(200,0,.08,'sawtooth',.1);},
+  die(){tone(330,0,.15,'sawtooth',.09);tone(247,.15,.2,'sawtooth',.09);tone(165,.35,.4,'sawtooth',.09);},
+  win(){[523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.12,.25,'square',.09));},
+  jump(){tone(440,0,.07);tone(660,.06,.08);}
+};
+
+/* ---------- DLC catalog (prices in cents) ---------- */
+const DLC={
+  title:{n:'Game Title',p:999,d:'Reveals the name of the game you are currently playing. Purely informational. Extremely premium.'},
+  right:{n:'Movement Pack: RIGHT →',p:499,d:'Enables rightward locomotion. Our most popular direction!'},
+  left:{n:'Movement Pack: LEFT ←',p:499,d:'For going backwards. Why would you, though.'},
+  up:{n:'Movement Pack: UP ↑',p:499,d:'Vertical ambition, sold separately.'},
+  down:{n:'Movement Pack: DOWN ↓',p:499,d:'Gravity-adjacent. Note: this is a top-down game, this is just south.'},
+  bundle:{n:'4-Direction MEGA BUNDLE',p:1899,d:'All four directions. SAVE 5%!* (*you save $0.97)'},
+  diagonal:{n:'Diagonal Movement Pack',p:899,d:'Move in TWO directions AT ONCE. Like royalty. Or a bishop.'},
+  breathing:{n:'Breathing (Standard Edition)',p:799,d:'Continuous oxygen processing for your character. Previously included in the free trial. Trial has ended.'},
+  jump:{n:'Jump',p:699,d:'Temporarily defy gravity. Gravity itself sold separately in a future update.'},
+  sword:{n:'Sword (Starter Edition)',p:1299,d:'A weapon. Damage rating: adequate. Sharpness DLC not required for this enemy tier.'},
+  immortality:{n:'IMMORTALITY',p:1999,d:'Never die. Ever. Forever. No exceptions. No takebacks. What could go wrong.'},
+  mortality:{n:'Mortality (Refurbished)',p:1499,d:'Undoes Immortality. Required by some establishments. Does NOT include a refund for Immortality.'},
+  hat:{n:'Hat: Traffic Cone (Cosmetic)',p:399,d:'Purely cosmetic. Also legally mandatory in the Fancy Zone. So. Not really cosmetic.'},
+  freedom:{n:'FREEDOM',p:2999,d:'Grants permission to leave the game world. Includes: 1 (one) exit. Terms apply. They always do.'},
+  potion:{n:'Health Refill',p:199,d:'Restores all hearts. Hearts originally yours. Now ours. Buy them back.',repeat:true},
+  respawn:{n:'Respawn at Checkpoint',p:99,d:'Death is permanent*. (*unless you pay $0.99)',repeat:true},
+  gamebucks:{n:'50 GameBucks™',p:499,d:'Replenish your in-game currency with REAL* money. (*not real)',repeat:true,real:true},
+  credits:{n:'Credits Sequence',p:299,d:'Watch the names of the people responsible for all this.',repeat:true},
+};
+const DLC_COUNT_IDS=['title','right','left','up','down','diagonal','breathing','jump','sword','immortality','mortality','hat','freedom'];
+const fmt=c=>'$'+(c/100).toFixed(2);
+
+/* ---------- state ---------- */
+let S=null, bestDist=0, modalOpen=false, screenName='title';
+function freshState(){
+  return {
+    balance:11999, realCents:0, gbBought:0,
+    owned:{}, immortal:false, breathingOn:false, o2:100,
+    purchases:[], deaths:0, maxX:0, startT:performance.now(),
+    upsellDiagonalShown:false, diagToastShown:false,
+    player:{x:70,y:235,w:26,h:30,hp:4,maxHp:4,face:1,jumpT:0,atkT:0,atkCd:0,hurtT:0,bob:0},
+    blob:{x:1455,y:205,w:70,h:70,hp:2,alive:true,squish:0},
+    bouncerMoved:false, exitOpen:false, won:false,
+    spikeTick:0, lastTrig:{},
+  };
+}
+
+/* ---------- world geometry ---------- */
+const walls=[
+  {x:0,y:0,w:WORLD_W,h:40},{x:0,y:440,w:WORLD_W,h:40},
+  {x:-20,y:0,w:20,h:480},{x:WORLD_W,y:0,w:20,h:480},
+  {x:880,y:40,w:50,h:280},        // zig A: pass below (forces DOWN)
+  {x:1010,y:160,w:50,h:280},      // zig B: pass above (forces UP)
+  {x:1380,y:40,w:200,h:160},      // corridor top
+  {x:1380,y:280,w:200,h:160},     // corridor bottom
+  {x:2160,y:40,w:18,h:162},       // velvet rope top
+  {x:2160,y:278,w:18,h:162},      // velvet rope bottom
+];
+const CHASM={x:1180,y:40,w:72,h:400};
+const SPIKES={x:1650,y:40,w:330,h:400};
+const GATE={x:2040,y:40,w:26,h:400};
+const EXIT={x:2420,y:180,w:34,h:120};
+const CHECKPOINTS=[70,360,900,1270,1600,2000,2200,2350];
+
+function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+function bouncerRect(){return {x:2150,y:S.bouncerMoved?56:202,w:38,h:76};}
+function solids(){
+  const arr=walls.slice();
+  if(S.player.jumpT<=0) arr.push(Object.assign({dlc:'jump'},CHASM));
+  if(S.blob.alive) arr.push(Object.assign({dlc:'sword'},S.blob));
+  if(S.immortal) arr.push(Object.assign({dlc:'mortality'},GATE));
+  if(!S.bouncerMoved) arr.push(Object.assign({dlc:'hat'},bouncerRect()));
+  if(!S.exitOpen) arr.push(Object.assign({dlc:'freedom'},EXIT));
+  return arr;
+}
+
+/* ---------- toasts ---------- */
+function toast(msg){
+  const t=document.createElement('div');t.className='toast';t.textContent=msg;
+  $('toasts').appendChild(t);setTimeout(()=>t.remove(),3800);
+}
+
+/* ---------- checkout modal ---------- */
+const DECLINES=['No thanks','Maybe later','I prefer being stuck','I enjoy limitations','Remind me constantly','Ask again in 4 seconds'];
+let declineIdx=0, afterPurchase=null;
+
+function openStore(id,opts={}){
+  if(modalOpen||!S||S.won)return;
+  const now=performance.now();
+  if(S.lastTrig[id]&&now-S.lastTrig[id]<900)return;
+  S.lastTrig[id]=now;
+  const item=DLC[id];
+  modalOpen=true;keys.clear();touchKeys.clear();
+  SFX.popup();
+  $('stageWrap').classList.remove('shake');void $('stageWrap').offsetWidth;$('stageWrap').classList.add('shake');
+
+  const real=!!item.real;
+  $('coHeader').className=real?'real':'';
+  $('coHeaderTxt').textContent=real?'💳 REAL MONEY CHECKOUT':'🔒 SecurePay™ Checkout';
+  $('coHeaderSub').textContent=real?'charges actual* dollars (*fake)':'100% legitimate';
+  const ban=$('coBanner');
+  ban.className= opts.banner ? 'show'+(opts.angry?' angry':'') : '';
+  ban.textContent=opts.banner||'';
+  $('coItemName').textContent=item.n;
+  $('coItemDesc').textContent=item.d;
+  $('coPrice').innerHTML=fmt(item.p)+'<small>'+(real?'billed to the card we found':'deducted from GameBucks™ balance')+'</small>';
+
+  const acts=$('coActions');acts.innerHTML='';
+  const afford=real||S.balance>=item.p;
+
+  if(!afford){
+    const warn=document.createElement('div');
+    warn.style.cssText='background:#ffe3e3;color:#a31515;font-size:12px;font-weight:700;padding:8px 10px;border-radius:8px;text-align:center';
+    warn.textContent='⚠ INSUFFICIENT GAMEBUCKS — balance '+fmt(S.balance);
+    acts.appendChild(warn);
+    const gb=document.createElement('button');gb.className='buyBtn real';
+    gb.textContent='💳 BUY 50 GAMEBUCKS — $4.99 REAL MONEY';
+    gb.onclick=()=>{ afterPurchase=()=>openStore(id,opts); closeStore(); setTimeout(()=>openStore('gamebucks'),60); };
+    acts.appendChild(gb);
+  }else{
+    const buy=document.createElement('button');buy.className='buyBtn'+(real?' real':'');
+    buy.textContent=(real?'CONFIRM REAL PURCHASE — ':'COMPLETE PURCHASE — ')+fmt(item.p);
+    buy.onclick=()=>{
+      if(item.p>=1500&&!real){ // double confirm for big spends, both options are yes
+        acts.innerHTML='';
+        const q=document.createElement('div');q.style.cssText='text-align:center;font-weight:700;font-size:14px;padding:4px';q.textContent='Are you sure?';
+        const row=document.createElement('div');row.className='sureRow';
+        const y1=document.createElement('button');y1.className='buyBtn';y1.textContent='Yes';
+        const y2=document.createElement('button');y2.className='buyBtn alt';y2.textContent='Yes, but louder';
+        y1.onclick=()=>process(y1,id,item);y2.onclick=()=>{SFX.popup();process(y2,id,item);};
+        row.append(y1,y2);acts.append(q,row);
+      } else process(buy,id,item);
+    };
+    acts.appendChild(buy);
+    if(opts.bundle&&S.balance>=DLC.bundle.p){
+      const b=document.createElement('button');b.className='buyBtn alt';
+      b.textContent='⭐ BEST VALUE: all 4 directions — '+fmt(DLC.bundle.p)+' (SAVE 5%)';
+      b.onclick=()=>process(b,'bundle',DLC.bundle);
+      acts.appendChild(b);
+    }
+  }
+  const dec=document.createElement('button');dec.className='declineBtn';
+  dec.textContent=opts.noDecline?'(declining not available for this product)':DECLINES[declineIdx++%DECLINES.length];
+  dec.disabled=!!opts.noDecline;
+  dec.onclick=()=>{if(!opts.noDecline){SFX.deny();closeStore();}};
+  acts.appendChild(dec);
+
+  $('modalScrim').classList.add('open');
+}
+function process(btn,id,item){
+  document.querySelectorAll('#coActions button').forEach(b=>b.disabled=true);
+  let dots=0;btn.textContent='PROCESSING';
+  const iv=setInterval(()=>{btn.textContent='PROCESSING'+'.'.repeat(++dots%4);},180);
+  setTimeout(()=>{
+    clearInterval(iv);btn.textContent='✓ APPROVED';btn.style.filter='brightness(1.2)';
+    setTimeout(()=>{applyPurchase(id,item);closeStore();},420);
+  },950);
+}
+function closeStore(){modalOpen=false;$('modalScrim').classList.remove('open');}
+
+function applyPurchase(id,item){
+  if(item.real){ S.balance+=5000; S.realCents+=item.p; S.gbBought++; }
+  else S.balance-=item.p;
+  S.purchases.push({n:item.n,p:item.p,real:!!item.real});
+  if(!item.repeat)S.owned[id]=true;
+  SFX.buy();
+
+  switch(id){
+    case 'bundle': ['up','down','left','right'].forEach(d=>S.owned[d]=true); break;
+    case 'breathing': S.o2=100; toast('Respiration restored. Lungs now licensed.'); break;
+    case 'immortality': S.immortal=true; toast('You are now IMMORTAL. Surely no downsides.'); break;
+    case 'mortality': S.immortal=false; toast('You can die again. Congratulations?'); break;
+    case 'hat': S.bouncerMoved=true; toast('Bouncer: "...nice cone." *steps aside*'); break;
+    case 'freedom': S.exitOpen=true; toast('The EXIT acknowledges your purchase.'); break;
+    case 'title': updateTitleUI(); toast('Title unlocked. It was worth it. Probably.'); break;
+    case 'potion': S.player.hp=S.player.maxHp; toast('Hearts repurchased successfully.'); break;
+    case 'respawn': doRespawn(); break;
+    case 'gamebucks': toast('+50.00 GameBucks™. A receipt was sent to 14 inboxes.'); break;
+    case 'credits': showCredits(); break;
+    default: toast('Purchased: '+item.n+'. Receipt sent to your email (and 3 marketing partners).');
+  }
+  // diagonal upsell after owning 2+ directions
+  const dirs=['up','down','left','right'].filter(d=>S.owned[d]).length;
+  if(dirs>=2&&!S.owned.diagonal&&!S.upsellDiagonalShown&&['up','down','left','right','bundle'].includes(id)){
+    S.upsellDiagonalShown=true;
+    setTimeout(()=>openStore('diagonal',{banner:'⭐ WAIT! Customers who bought directions also bought:'}),700);
+  }
+  if(afterPurchase){const f=afterPurchase;afterPurchase=null;setTimeout(f,250);}
+  refreshHud();
+}
+
+/* the uncheckable checkbox */
+$('cbMarketing').addEventListener('change',e=>{
+  const cb=e.target;
+  setTimeout(()=>{cb.checked=true;cb.parentElement.classList.remove('wiggle');void cb.parentElement.offsetWidth;cb.parentElement.classList.add('wiggle');},160);
+});
+
+/* ---------- input ---------- */
+const keys=new Set(), touchKeys=new Set();
+const KEYMAP={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+let lastAxis='x';
+window.addEventListener('keydown',e=>{
+  ac();
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  if(screenName!=='game'||modalOpen)return;
+  const d=KEYMAP[e.code];
+  if(d){
+    if(!S.owned[d]){openStore(d,{bundle:true,banner:'🔒 This direction is not included in the base game.'});return;}
+    if(d==='up'||d==='down')lastAxis='y';else lastAxis='x';
+    keys.add(d);
+  }
+  if(e.code==='Space'){
+    if(!S.owned.jump)openStore('jump',{banner:'🔒 Vertical clearance requires the Jump DLC.'});
+    else startJump();
+  }
+  if(e.code==='KeyX'||e.code==='KeyJ'){
+    if(!S.owned.sword)openStore('sword',{banner:'🔒 You attempted to swing nothing. Nothing was unequipped.'});
+    else startAttack();
+  }
+},{passive:false});
+window.addEventListener('keyup',e=>{const d=KEYMAP[e.code];if(d)keys.delete(d);});
+
+/* touch */
+if('ontouchstart' in window)document.body.classList.add('touch');
+document.querySelectorAll('.tbtn[data-dir]').forEach(btn=>{
+  const d=btn.dataset.dir;
+  const down=e=>{e.preventDefault();ac();
+    if(screenName!=='game'||modalOpen)return;
+    if(!S.owned[d]){openStore(d,{bundle:true,banner:'🔒 This direction is not included in the base game.'});return;}
+    if(d==='up'||d==='down')lastAxis='y';else lastAxis='x';
+    touchKeys.add(d);
+  };
+  const up=e=>{e.preventDefault();touchKeys.delete(d);};
+  btn.addEventListener('touchstart',down,{passive:false});
+  btn.addEventListener('touchend',up,{passive:false});
+  btn.addEventListener('touchcancel',up,{passive:false});
+});
+$('tJmp').addEventListener('touchstart',e=>{e.preventDefault();ac();
+  if(screenName!=='game'||modalOpen)return;
+  if(!S.owned.jump)openStore('jump',{banner:'🔒 Vertical clearance requires the Jump DLC.'});else startJump();
+},{passive:false});
+$('tAtk').addEventListener('touchstart',e=>{e.preventDefault();ac();
+  if(screenName!=='game'||modalOpen)return;
+  if(!S.owned.sword)openStore('sword',{banner:'🔒 You attempted to swing nothing.'});else startAttack();
+},{passive:false});
+
+function startJump(){if(S.player.jumpT<=0){S.player.jumpT=.45;SFX.jump();}}
+function startAttack(){if(S.player.atkCd<=0){S.player.atkT=.22;S.player.atkCd=.4;}}
+
+/* ---------- game logic ---------- */
+function damage(n,cause){
+  if(S.immortal||S.player.hurtT>0||S.won)return;
+  S.player.hp-=n;S.player.hurtT=.7;SFX.hit();
+  if(S.player.hp<=0)die(cause);
+  refreshHud();
+}
+const DEATHS={
+  asphyxiation:'Cause of death: forgot to purchase Breathing.',
+  spikes:'Cause of death: Immortality was right there, on sale, $19.99.',
+  blob:'Cause of death: defeated by entry-level content.',
+  mortal:'Cause of death: Mortality DLC (working as intended).',
+};
+function die(cause){
+  if(S.won)return;
+  S.deaths++;SFX.die();S.deathCause=cause;
+  screenName='death';
+  $('deathCause').textContent=DEATHS[cause]||'Cause of death: unknown (DLC)';
+  $('deathStats').innerHTML='Distance: <b>'+Math.round(S.maxX/10)+'m</b><br>Balance: <b>'+fmt(S.balance)+'</b><br>Deaths this run: <b>'+S.deaths+'</b>';
+  $('deathScreen').classList.remove('hidden');
+}
+function doRespawn(){
+  let cp=CHECKPOINTS[0];
+  for(const c of CHECKPOINTS)if(c<=S.player.x)cp=c;
+  S.player.x=cp;S.player.y=235;S.player.hp=S.player.maxHp;S.player.hurtT=1;S.o2=100;
+  if(S.deathCause==='asphyxiation'&&!S.owned.breathing)S.o2=100; // brief grace, trial of the trial
+  $('deathScreen').classList.add('hidden');screenName='game';
+  toast('Respawned. Death has been refunded (the death, not the dollar).');
+}
+
+function update(dt){
+  const P=S.player;
+  if(P.hurtT>0)P.hurtT-=dt;
+  if(P.atkCd>0)P.atkCd-=dt;
+  if(P.atkT>0)P.atkT-=dt;
+  if(P.jumpT>0)P.jumpT-=dt;
+
+  /* movement */
+  const k=d=>keys.has(d)||touchKeys.has(d);
+  let dx=(k('right')?1:0)-(k('left')?1:0);
+  let dy=(k('down')?1:0)-(k('up')?1:0);
+  if(dx&&dy&&!S.owned.diagonal){
+    if(!S.diagToastShown){S.diagToastShown=true;toast('Diagonal movement not owned. Moving like a rook.');}
+    if(lastAxis==='y')dx=0;else dy=0;
+  }
+  if(dx&&dy){const m=Math.SQRT1_2;dx*=m;dy*=m;}
+  if(dx)P.face=dx>0?1:-1;
+  const sp=175*(P.jumpT>0?1.5:1);
+  moveAxis(P,dx*sp*dt,0);
+  moveAxis(P,0,dy*sp*dt);
+  if(dx||dy)P.bob+=dt*10;
+
+  S.maxX=Math.max(S.maxX,P.x);
+  if(S.maxX>bestDist*10)bestDist=Math.round(S.maxX/10);
+
+  /* breathing trial */
+  if(!S.breathingOn&&P.x>340){
+    S.breathingOn=true;$('o2wrap').style.display='flex';
+    openStore('breathing',{banner:'⚠ YOUR FREE TRIAL OF BREATHING HAS EXPIRED',angry:true});
+  }
+  if(S.breathingOn&&!S.owned.breathing){
+    S.o2-=dt*9;
+    if(S.o2<=0){S.o2=0;die('asphyxiation');}
+  }
+
+  /* spikes */
+  if(overlap(P,SPIKES)&&!S.immortal){
+    S.spikeTick-=dt;
+    if(S.spikeTick<=0){S.spikeTick=.35;P.hurtT=0;damage(2,'spikes');openStore('immortality',{banner:'⚠ OUCH. May we interest you in not dying?',angry:true});}
+  } else S.spikeTick=0;
+
+  /* blob */
+  const B=S.blob;
+  if(B.alive){
+    if(P.atkT>0){
+      const reach={x:P.face>0?P.x+P.w:P.x-36,y:P.y-6,w:36,h:P.h+12};
+      if(overlap(reach,B)&&!B.justHit){
+        B.justHit=true;B.hp--;B.squish=.2;SFX.hit();
+        if(B.hp<=0){B.alive=false;toast('Enemy defeated. It dropped: nothing. Loot sold separately.');}
+      }
+    } else B.justHit=false;
+    const near={x:B.x-4,y:B.y-4,w:B.w+8,h:B.h+8};
+    if(overlap(P,near))damage(1,'blob');
+  }
+  if(B.squish>0)B.squish-=dt;
+
+  /* win */
+  if(S.exitOpen&&P.x>2480&&!S.won)win();
+
+  refreshHud();
+}
+function moveAxis(P,dx,dy){
+  const nx=P.x+dx,ny=P.y+dy;
+  const r={x:nx,y:ny,w:P.w,h:P.h};
+  for(const s of solids()){
+    if(overlap(r,s)){
+      if(s.dlc&&!ownedFor(s.dlc))triggerSolid(s.dlc);
+      return;
+    }
+  }
+  P.x=nx;P.y=ny;
+}
+function ownedFor(id){
+  if(id==='mortality')return !S.immortal;
+  if(id==='hat')return S.bouncerMoved;
+  if(id==='freedom')return S.exitOpen;
+  if(id==='sword')return false; // blob is solid till dead; bumping prompts store if unowned
+  return !!S.owned[id];
+}
+function triggerSolid(id){
+  const banners={
+    jump:'🔒 A gap. Your legs lack the Jump entitlement.',
+    sword:'🔒 Something hostile blocks the path. You own zero weapons.',
+    mortality:'⚠ "MORTALS ONLY." The gate refuses to acknowledge immortals.',
+    hat:'🔒 DRESS CODE: Fancy Zone requires headwear (cosmetic*). *mandatory',
+    freedom:'🔒 To exit the game world, FREEDOM must be purchased.',
+  };
+  if(id==='sword'&&S.owned.sword)return;
+  openStore(id,{banner:banners[id],angry:id==='mortality'});
+}
+
+function win(){
+  S.won=true;screenName='win';SFX.win();
+  const secs=Math.round((performance.now()-S.startT)/1000);
+  $('winSub').textContent='You escaped '+(S.owned.title?'GAME™':'[untitled product]')+'.';
+  /* receipt */
+  let total=0,rt=0;
+  let html='<div class="rhead">SECUREPAY™ RECEIPT<br>thank you for your wallet</div><hr>';
+  for(const p of S.purchases){
+    html+='<div class="rrow"><span>'+p.n+(p.real?' 💳':'')+'</span><span>'+fmt(p.p)+'</span></div>';
+    if(p.real)rt+=p.p;else total+=p.p;
+  }
+  html+='<hr><div class="rrow"><span><b>GameBucks spent</b></span><span><b>'+fmt(total)+'</b></span></div>';
+  if(rt)html+='<div class="rrow"><span><b>REAL money spent</b></span><span><b>'+fmt(rt)+'</b></span></div>';
+  html+='<div class="rrow"><span>Tax</span><span>your dignity</span></div>';
+  html+='<div class="rrow"><span>Refunds</span><span>no</span></div>';
+  $('receipt').innerHTML=html;
+  /* rating */
+  let rating;
+  if(S.realCents>0)rating='🐋 Certified Whale — disqualified from leaderboard';
+  else if(S.balance>=800)rating='⭐⭐⭐⭐⭐ Certified Cheapskate (true ending)';
+  else if(S.balance>0)rating='⭐⭐⭐⭐ Budget Survivor';
+  else rating='⭐⭐⭐ Financially Exactly Adequate';
+  $('winStats').innerHTML=
+    'Distance: <b>250m (MAX)</b><br>'+
+    'Remaining balance: <b>'+fmt(S.balance)+'</b><br>'+
+    'GameBucks top-ups: <b>'+S.gbBought+'</b><br>'+
+    'Deaths: <b>'+S.deaths+'</b> · Time: <b>'+secs+'s</b><br>'+
+    'Rating: <b>'+rating+'</b>';
+  $('winScreen').classList.remove('hidden');
+}
+
+/* ---------- HUD ---------- */
+function refreshHud(){
+  if(!S)return;
+  const b=$('hudBalance');b.textContent=fmt(S.balance);
+  b.classList.toggle('low',S.balance<2000);
+  $('hudHearts').textContent='♥'.repeat(Math.max(0,S.player.hp))+'♡'.repeat(S.player.maxHp-Math.max(0,S.player.hp));
+  $('hudDist').textContent=Math.round(S.maxX/10);
+  $('o2fill').style.width=S.o2+'%';
+  $('hudDlc').textContent=DLC_COUNT_IDS.filter(i=>S.owned[i]).length;
+  $('potionBtn').style.display=(S.player.hp<=2&&S.player.hp>0&&screenName==='game')?'block':'none';
+  document.querySelectorAll('.tbtn[data-dir]').forEach(t=>t.classList.toggle('locked',!S.owned[t.dataset.dir]));
+  $('tJmp').classList.toggle('locked',!S.owned.jump);
+  $('tAtk').classList.toggle('locked',!S.owned.sword);
+}
+
+/* ---------- rendering ---------- */
+let grassDots=[];for(let i=0;i<260;i++)grassDots.push({x:Math.random()*WORLD_W,y:60+Math.random()*360,s:Math.random()<.5});
+function draw(t){
+  const P=S?S.player:{x:70,y:235,w:26,h:30};
+  const camX=Math.max(0,Math.min(WORLD_W-VIEW_W,P.x-VIEW_W/2+13));
+  ctx.save();
+  /* ground */
+  ctx.fillStyle='#10331f';ctx.fillRect(0,0,VIEW_W,VIEW_H);
+  ctx.translate(-camX,0);
+  ctx.fillStyle='#174728';ctx.fillRect(0,40,WORLD_W,400);
+  /* dirt path */
+  ctx.fillStyle='#3d2f1f';ctx.fillRect(0,210,WORLD_W,80);
+  ctx.fillStyle='#173d23';
+  for(const g of grassDots){ctx.fillRect(g.x,g.y,g.s?3:2,g.s?3:2);}
+  /* fancy zone floor */
+  ctx.fillStyle='#3a1f4d';ctx.fillRect(2178,40,WORLD_W-2178,400);
+  for(let i=0;i<14;i++){ctx.fillStyle=i%2?'#46265c':'#3a1f4d';ctx.fillRect(2178+i*32,40,32,400);}
+
+  /* chasm (water) */
+  ctx.fillStyle='#0d2c4d';ctx.fillRect(CHASM.x,CHASM.y,CHASM.w,CHASM.h);
+  ctx.fillStyle='#1d4f86';
+  for(let i=0;i<10;i++){const yy=60+i*40+Math.sin(t/400+i)*4;ctx.fillRect(CHASM.x+8,yy,CHASM.w-16,3);}
+
+  /* spikes */
+  ctx.fillStyle='#3b3b46';ctx.fillRect(SPIKES.x,SPIKES.y,SPIKES.w,SPIKES.h);
+  const pulse=Math.sin(t/200)*2;
+  ctx.fillStyle='#aab';
+  for(let sx=SPIKES.x+10;sx<SPIKES.x+SPIKES.w-10;sx+=26){
+    for(let sy=SPIKES.y+18;sy<SPIKES.y+SPIKES.h-8;sy+=34){
+      ctx.beginPath();ctx.moveTo(sx,sy+16);ctx.lineTo(sx+8,sy-pulse);ctx.lineTo(sx+16,sy+16);ctx.fill();
+    }
+  }
+
+  /* walls */
+  for(const w of walls){
+    if(w.w>=WORLD_W){ctx.fillStyle='#0a1f12';ctx.fillRect(w.x,w.y,w.w,w.h);
+      ctx.fillStyle='#0e2a19';for(let i=0;i<w.w;i+=24)ctx.fillRect(w.x+i,w.y+(w.y===0?w.h-10:0),20,10);continue;}
+    ctx.fillStyle='#54442e';ctx.fillRect(w.x,w.y,w.w,w.h);
+    ctx.fillStyle='#6b5739';
+    for(let yy=w.y;yy<w.y+w.h-8;yy+=16)for(let xx=w.x;xx<w.x+w.w-6;xx+=22)ctx.fillRect(xx+((yy/16)%2?6:0),yy+2,16,12);
+  }
+
+  /* velvet ropes look */
+  ctx.fillStyle='#c4a23a';ctx.fillRect(2160,40,18,162);ctx.fillRect(2160,278,18,162);
+  ctx.fillStyle='#8a1f3a';for(let yy=48;yy<434;yy+=22){if(yy>196&&yy<284)continue;ctx.fillRect(2156,yy,26,8);}
+
+  /* signs */
+  drawSign(150,150,'→ ADVENTURE THIS WAY','(journey sold separately)');
+  drawSign(560,330,'AIR QUALITY ZONE','breathing trial ends ahead');
+  drawSign(1110,150,'GAP AHEAD','insurance not available');
+  drawSign(1300,330,'DANGER: CONTENT','entry-level enemy ahead');
+  drawSign(1612,150,'⚠ SPIKES','skill issue? or wallet issue');
+  drawSign(2208,330,'FANCY ZONE','no cone, no service');
+
+  /* mortal gate */
+  if(S){
+    ctx.save();
+    ctx.globalAlpha=S.immortal?.95:.25;
+    ctx.fillStyle='#b9e8ff';ctx.fillRect(GATE.x,GATE.y,GATE.w,GATE.h);
+    ctx.globalAlpha=1;
+    ctx.fillStyle='#7fd4ff';ctx.fillRect(GATE.x-6,GATE.y,6,GATE.h);ctx.fillRect(GATE.x+GATE.w,GATE.y,6,GATE.h);
+    ctx.fillStyle='#0b0e1a';ctx.font='bold 11px monospace';ctx.textAlign='center';
+    ctx.save();ctx.translate(GATE.x+13,240);ctx.rotate(-Math.PI/2);ctx.fillText('· MORTALS ONLY ·',0,4);ctx.restore();
+    ctx.restore();
+  }
+
+  /* bouncer */
+  if(S){
+    const b=bouncerRect();
+    ctx.fillStyle='#181820';ctx.fillRect(b.x,b.y+18,b.w,b.h-18);
+    ctx.fillStyle='#e0b890';ctx.fillRect(b.x+8,b.y,b.w-16,18);
+    ctx.fillStyle='#000';ctx.fillRect(b.x+9,b.y+6,b.w-18,5); // shades
+    ctx.fillStyle='#fff';ctx.fillRect(b.x+b.w/2-2,b.y+22,4,10); // tie-ish
+  }
+
+  /* exit door */
+  ctx.fillStyle=S&&S.exitOpen?'#10381c':'#163022';
+  ctx.fillRect(EXIT.x,EXIT.y,EXIT.w,EXIT.h);
+  ctx.strokeStyle='#4be37a';ctx.lineWidth=3;ctx.strokeRect(EXIT.x,EXIT.y,EXIT.w,EXIT.h);
+  if(S&&S.exitOpen){ctx.fillStyle='rgba(75,227,122,.25)';ctx.fillRect(EXIT.x-12,EXIT.y-12,EXIT.w+24,EXIT.h+24);}
+  ctx.fillStyle='#4be37a';ctx.font='bold 13px monospace';ctx.textAlign='center';
+  ctx.fillText('EXIT',EXIT.x+EXIT.w/2,EXIT.y-10);
+  ctx.font='9px monospace';ctx.fillStyle='#7fd4a0';
+  ctx.fillText(S&&S.exitOpen?'(purchased)':'($29.99)',EXIT.x+EXIT.w/2,EXIT.y+EXIT.h+14);
+
+  /* blob */
+  if(S&&S.blob.alive){
+    const B=S.blob,sq=1+B.squish*2;
+    ctx.fillStyle='#7a2fb5';
+    ctx.beginPath();ctx.ellipse(B.x+B.w/2,B.y+B.h/2+6,B.w/2*sq,B.h/2/sq,0,0,7);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillRect(B.x+18,B.y+22,8,8);ctx.fillRect(B.x+44,B.y+22,8,8);
+    ctx.fillStyle='#000';ctx.fillRect(B.x+20+Math.sin(t/300)*2,B.y+25,4,4);ctx.fillRect(B.x+46+Math.sin(t/300)*2,B.y+25,4,4);
+    ctx.fillStyle='#fff';ctx.font='8px monospace';ctx.textAlign='center';
+    ctx.fillText(B.hp===2?'paid actor':'ow',B.x+B.w/2,B.y-6);
+  }
+
+  /* player */
+  if(S&&screenName!=='title')drawPlayer(t);
+
+  ctx.restore();
+}
+function drawSign(x,y,line1,line2){
+  ctx.fillStyle='#5a4528';ctx.fillRect(x+34,y+22,6,26);
+  ctx.fillStyle='#7a5e36';ctx.fillRect(x,y,150,26);
+  ctx.strokeStyle='#3c2e18';ctx.strokeRect(x,y,150,26);
+  ctx.fillStyle='#f4e6c0';ctx.font='bold 9px monospace';ctx.textAlign='center';
+  ctx.fillText(line1,x+75,y+11);
+  ctx.fillStyle='#d8c79c';ctx.font='8px monospace';
+  ctx.fillText(line2,x+75,y+21);
+}
+function drawPlayer(t){
+  const P=S.player;
+  const jump=P.jumpT>0?Math.sin((1-P.jumpT/.45)*Math.PI):0;
+  const lift=jump*22, scale=1+jump*.35;
+  const cx=P.x+P.w/2, cy=P.y+P.h/2;
+  /* shadow */
+  ctx.fillStyle='rgba(0,0,0,.35)';
+  ctx.beginPath();ctx.ellipse(cx,P.y+P.h+2,12*(1-jump*.4),5*(1-jump*.4),0,0,7);ctx.fill();
+  ctx.save();
+  ctx.translate(cx,cy-lift);ctx.scale(scale*P.face,scale);
+  if(P.hurtT>0&&Math.floor(t/80)%2)ctx.globalAlpha=.35;
+  /* immortal aura */
+  if(S.immortal){ctx.fillStyle='rgba(255,204,51,.22)';ctx.beginPath();ctx.arc(0,0,26+Math.sin(t/150)*3,0,7);ctx.fill();}
+  /* body */
+  const bob=Math.sin(P.bob)*1.5;
+  ctx.fillStyle='#3aa0ff';ctx.fillRect(-13,-15+bob*.3,26,24);
+  ctx.fillStyle='#2470c0';ctx.fillRect(-13,3+bob*.3,26,6);
+  /* legs */
+  ctx.fillStyle='#1d4d85';
+  ctx.fillRect(-9,9,7,6+(bob>0?2:0));ctx.fillRect(2,9,7,6+(bob<0?2:0));
+  /* face */
+  ctx.fillStyle='#ffe0c0';ctx.fillRect(-9,-13+bob*.3,18,10);
+  ctx.fillStyle='#000';ctx.fillRect(1,-10+bob*.3,3,3);ctx.fillRect(6,-10+bob*.3,3,3);
+  /* cone hat */
+  if(S.owned.hat){
+    ctx.fillStyle='#ff7b1c';
+    ctx.beginPath();ctx.moveTo(-10,-14+bob*.3);ctx.lineTo(10,-14+bob*.3);ctx.lineTo(0,-32+bob*.3);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillRect(-6,-22+bob*.3,12,3);
+  }
+  /* sword */
+  if(S.owned.sword){
+    const swing=P.atkT>0?(1-P.atkT/.22)*1.6-.6:.5;
+    ctx.save();ctx.translate(13,0);ctx.rotate(swing);
+    ctx.fillStyle='#cfd6f2';ctx.fillRect(0,-3,22,5);
+    ctx.fillStyle='#8a6d2f';ctx.fillRect(-3,-5,5,10);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ---------- main loop ---------- */
+let lastT=performance.now();
+function loop(t){
+  const dt=Math.min(.05,(t-lastT)/1000);lastT=t;
+  if(S&&screenName==='game'&&!modalOpen)update(dt);
+  draw(t);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- screens & buttons ---------- */
+function updateTitleUI(){
+  if(S&&S.owned.title){
+    $('titleDisplay').innerHTML='<div class="realTitle">GAME™</div>';
+    $('buyTitleBtn').style.display='none';
+  }
+}
+$('startBtn').onclick=()=>{ac();
+  if(!S)S=freshState();
+  screenName='game';$('titleScreen').classList.add('hidden');refreshHud();
+  setTimeout(()=>toast('Hint: try pressing → ... actually, try buying →'),600);
+};
+$('buyTitleBtn').onclick=()=>{ac();
+  if(!S)S=freshState();
+  refreshHud();
+  openStore('title',{banner:'You are about to purchase the name of this product.'});
+};
+$('giveUpBtn').onclick=()=>{
+  if(!S||screenName!=='game')return;
+  screenName='over';
+  $('overMsg').textContent=S.balance<499?'Out of money, out of road.':'You chose financial responsibility over progress.';
+  $('overStats').innerHTML='Distance: <b>'+Math.round(S.maxX/10)+'m</b> / 250m<br>Balance left: <b>'+fmt(S.balance)+'</b><br>Best run: <b>'+bestDist+'m</b>';
+  $('overScreen').classList.remove('hidden');
+};
+$('potionBtn').onclick=()=>openStore('potion',{banner:'❤️ LOW HP DETECTED. Convenient, right?'});
+$('respawnBtn').onclick=()=>{$('deathScreen').classList.add('hidden');screenName='game';openStore('respawn',{banner:'💀 Death detected. Monetizing...'});
+  /* if they decline, send them back to death screen */
+  const check=setInterval(()=>{if(!modalOpen){clearInterval(check);
+    if(screenName==='game'&&S.player.hp<=0){screenName='death';$('deathScreen').classList.remove('hidden');}
+  }},200);
+};
+function fullRestart(){
+  S=freshState();screenName='game';
+  ['deathScreen','overScreen','winScreen','titleScreen'].forEach(i=>$(i).classList.add('hidden'));
+  $('o2wrap').style.display='none';refreshHud();updateTitleUI();
+  toast('New run. Balance restored to $119.99. Memories of past purchases: not refunded.');
+}
+$('restartBtn').onclick=fullRestart;
+$('overRestartBtn').onclick=fullRestart;
+$('winRestartBtn').onclick=fullRestart;
+$('creditsBtn').onclick=()=>openStore('credits',{banner:'🎬 The people responsible would like to be perceived.'});
+function showCredits(){
+  $('creditsOverlay').classList.add('open');
+  const sc=$('creditsScroll');sc.style.animation='none';void sc.offsetWidth;sc.style.animation='';
+}
+$('creditsSkip').onclick=()=>$('creditsOverlay').classList.remove('open');
+$('muteBtn').onclick=()=>{muted=!muted;$('muteBtn').textContent=muted?'🔇':'🔊';};
+
+/* boot */
+$('bestDistTitle').textContent=bestDist;
+refreshHud();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
